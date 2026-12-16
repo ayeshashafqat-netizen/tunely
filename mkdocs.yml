@@ -1,0 +1,28 @@
+site_name: Tunely
+site_description: Run hundreds of RAG and fine-tuning configs at once, steer them live, get the best one back.
+repo_url: https://github.com/ayeshashafqat-netizen/tunely
+theme:
+  name: material
+  palette:
+    - scheme: default
+      toggle: {icon: material/brightness-7, name: Dark mode}
+    - scheme: slate
+      toggle: {icon: material/brightness-4, name: Light mode}
+  features: [navigation.sections, content.code.copy]
+markdown_extensions:
+  - admonition
+  - tables
+  - pymdownx.superfences
+  - toc:
+      permalink: true
+nav:
+  - Home: index.md
+  - Quickstart: quickstart.md
+  - Concepts: concepts.md
+  - RAG experiments: rag.md
+  - Fine-tuning: fine-tuning.md
+  - Interactive Control: ic-ops.md
+  - Automation agent: automation.md
+  - Dashboard & tracking: dashboard.md
+  - Custom workers: custom-workers.md
+  - Benchmark: benchmark.md

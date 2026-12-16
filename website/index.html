@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tunely</title>
+<meta name="description" content="Tunely is an open-source engine that runs hundreds of RAG and fine-tuning configs at once on the same hardware, lets you steer them live, and gives you the best one back.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@800&family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: an open-source launch page, confident and exact
+   IDEA a mixing desk of experiment lanes: every config is a channel, losers fade out, winners get copied
+   PICTURE the live chunk board: configs as rows, chunks filling in lockstep, stops, clones and the winner
+   COLOUR white ground, black ink, vermilion #ff4a1c for the winner and actions; night vermilion on #120d0b
+   TYPE Sofia Sans Condensed 800 + Instrument Sans
+   LAYOUT title across the top, board full width beneath; on a phone title, board, buttons */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#120d0b);--ink:light-dark(#111111,#f4ede9);--mute:light-dark(#5d5d5d,#b3a8a2);--line:light-dark(#e4e4e4,#33292510);--rule:light-dark(#e6e6e6,#3a2f2a);--soft:light-dark(#f4f4f4,#1d1613);--off:light-dark(#d9d9d9,#3d322d);--hot:#ff4a1c;--hotink:light-dark(#d93a10,#ff6a42)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}
+h1,h2,h3{font-family:"Sofia Sans Condensed","Arial Narrow",sans-serif;font-weight:800;line-height:1.05;letter-spacing:-.02em;text-wrap:balance;margin:0}
+h1{font-size:clamp(44px,7vw,88px)}
+h2{font-size:clamp(32px,4.4vw,52px)}
+h3{font-size:24px;letter-spacing:-.01em}
+p{margin:0}
+.wrap{max-width:1240px;margin:0 auto}
+.band{padding-block:clamp(40px,6vw,88px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.lede{font-size:17px;color:var(--mute);max-width:62ch}
+nav{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--rule)}
+nav .wrap{display:flex;align-items:center;gap:20px;flex-wrap:wrap;padding:12px max(5vw,16px)}
+.logo{display:flex;align-items:center;gap:8px;font:800 26px/1 "Sofia Sans Condensed",sans-serif;text-decoration:none}
+.links{display:flex;gap:18px;flex-wrap:wrap;margin-left:auto;font-size:15px}
+.links a{text-decoration:none;padding:10px 0}
+.links a:hover{color:var(--hotink)}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:10px 18px;border-radius:999px;border:1.5px solid var(--ink);background:none;color:var(--ink);font:600 15px/1 inherit;text-decoration:none;cursor:pointer;white-space:nowrap}
+.btn.hot{background:var(--hot);border-color:var(--hot);color:#fff}
+.btn:hover{transform:translateY(-1px)}
+.btn:focus-visible,a:focus-visible{outline:3px solid var(--hot);outline-offset:3px}
+.hero{padding-bottom:0}
+.hero .top{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px 48px;align-items:end}
+.hero .top .side{display:grid;gap:18px}
+.cta{display:flex;gap:12px;flex-wrap:wrap}
+.cmd{display:flex;align-items:center;gap:10px;border:1px solid var(--rule);background:var(--soft);border-radius:12px;padding:6px 6px 6px 14px;font:14px/1.4 ui-monospace,Consolas,monospace}
+.cmd code{flex:1;overflow-wrap:anywhere}
+.copy{min-height:36px;padding:6px 12px;border-radius:8px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);font:600 13px/1 "Instrument Sans",sans-serif;cursor:pointer}
+.board{margin-top:clamp(28px,4vw,48px);border-top:1px solid var(--rule)}
+.stats{display:flex;flex-wrap:wrap;gap:8px 28px;padding:14px 0;font-size:15px;color:var(--mute)}
+.stats b{color:var(--ink);font-variant-numeric:tabular-nums}
+.stats .win b{color:var(--hotink)}
+.fig{position:relative;min-height:400px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:14px "Instrument Sans",sans-serif;paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.note{font-size:13px;color:var(--mute);padding:8px 0 0}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px;border-top:1px solid var(--rule);margin-top:32px;padding-top:28px}
+.three p{color:var(--mute);margin-top:8px}
+.ink{background:var(--ink);color:var(--bg)}
+.ink .lede,.ink .three p{color:color-mix(in srgb,var(--bg) 72%,var(--ink))}
+.ink .three{border-color:color-mix(in srgb,var(--bg) 25%,var(--ink))}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:40px 56px;align-items:start}
+.race{display:grid;gap:22px;margin-top:8px}
+.race .lab{display:flex;justify-content:space-between;gap:12px;font-size:15px}
+.race .lab b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.track{display:flex;height:34px;margin-top:6px;gap:2px}
+.track span{flex:1;border-radius:3px;background:var(--off)}
+.track span.c{background:var(--ink)}
+.track span.h{background:var(--hot)}
+.big{font:800 clamp(64px,10vw,132px)/.9 "Sofia Sans Condensed",sans-serif;letter-spacing:-.03em;color:var(--hotink)}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px;background:var(--rule);border:1px solid var(--rule);border-radius:16px;overflow:hidden;margin-top:32px}
+.cards>div{background:var(--bg);padding:24px;display:grid;gap:8px;align-content:start}
+.cards p{color:var(--mute)}
+.op{font:600 14px/1 ui-monospace,Consolas,monospace;color:var(--hotink)}
+pre{overflow-x:auto;margin:0;background:var(--soft);border:1px solid var(--rule);border-radius:14px;padding:18px;font:14px/1.6 ui-monospace,Consolas,monospace}
+.code{position:relative}
+.code .copy{position:absolute;top:10px;right:10px}
+.k{color:var(--hotink)}
+.c{color:var(--mute)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:600;color:var(--mute)}
+td.t{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--mute)}
+td.a{white-space:nowrap;font-weight:600}
+td.a.s{color:var(--hotink)}
+.limits{display:grid;gap:14px;margin-top:24px}
+.limits div{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px}
+.limits b{grid-row:span 2;font:800 30px/1 "Sofia Sans Condensed",sans-serif;color:var(--hotink);min-width:2.4ch}
+.limits p{color:var(--mute)}
+.pfig{min-height:420px}
+.tut{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:32px}
+.tut a{display:grid;gap:8px;align-content:start;text-decoration:none;border:1px solid var(--rule);border-radius:16px;padding:20px;min-height:180px}
+.tut a:hover{border-color:var(--hot)}
+.tut b{font:800 40px/1 "Sofia Sans Condensed",sans-serif;color:var(--hotink)}
+.tut p{color:var(--mute);font-size:15px}
+.tut span{margin-top:auto;font-weight:600;font-size:14px}
+.end{background:var(--hot);color:#fff}
+.end .lede{color:#fff;opacity:.92}
+.end .btn{border-color:#fff;color:#fff}
+.end .btn.hot{background:#fff;color:#111;border-color:#fff}
+.end .cmd{background:#0000001f;border-color:#ffffff55;color:#fff}
+.end .copy{background:#fff;color:#111;border-color:#fff}
+footer .wrap{display:grid;grid-template-columns:minmax(0,1.4fr) repeat(3,minmax(0,1fr));gap:28px}
+footer h4{margin:0 0 8px;font-size:15px}
+footer ul{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:15px;color:var(--mute)}
+footer ul a{text-decoration:none;display:inline-block;padding:3px 0}
+footer ul a:hover{color:var(--hotink)}
+footer .small{font-size:13px;color:var(--mute);margin-top:12px}
+@media(max-width:900px){.hero .top,.split{grid-template-columns:minmax(0,1fr)}.tut{grid-template-columns:repeat(2,minmax(0,1fr))}footer .wrap{grid-template-columns:repeat(3,minmax(0,1fr))}footer .wrap>div:first-child{grid-column:1/-1}}
+@media(max-width:600px){.links{display:none}.three,.cards,.tut{grid-template-columns:minmax(0,1fr)}.fig{min-height:340px}.pfig{min-height:340px}table{font-size:13px}th,td{padding:8px 6px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{border:0;padding:2px 0;white-space:normal}footer .wrap{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn:hover{transform:none}}
+</style>
+</head>
+<body>
+<nav><div class="wrap">
+  <a class="logo" href="#top" aria-label="Tunely home"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M7 2v10a6 6 0 0 0 12 0V2" fill="none" stroke="#ff4a1c" stroke-width="3.2" stroke-linecap="round"/><path d="M13 18v6" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/></svg>Tunely</a>
+  <div class="links"><a href="#how">How it works</a><a href="#control">Control</a><a href="#tradeoffs">Trade-offs</a><a href="#speed">Benchmark</a><a href="#tutorials">Tutorials</a><a href="https://github.com/ayeshashafqat-netizen/tunely/tree/main/docs">Docs</a></div>
+  <a class="btn" href="https://github.com/ayeshashafqat-netizen/tunely">GitHub</a>
+</div></nav>
+
+<header class="band hero" id="top"><div class="wrap">
+  <div class="top">
+    <h1>Run every config at once. Keep the best one.</h1>
+    <div class="side">
+      <p class="lede">Tunely is an open-source engine for RAG and fine-tuning experiments. It runs hundreds of configs side by side on the hardware you already have, shows live scores with confidence ranges, and lets you stop, clone or steer any run while it is still going.</p>
+      <div class="cmd"><code id="pip">pip install "tunely[all] @ git+https://github.com/ayeshashafqat-netizen/tunely" &amp;&amp; tunely start</code><button class="copy" data-copy="pip">Copy</button></div>
+      <div class="cta"><a class="btn hot" href="#quickstart">Get started</a><a class="btn" href="#tutorials">Open a Colab tutorial</a></div>
+    </div>
+  </div>
+  <div class="board">
+    <div class="stats" aria-live="off"><span>Chunk <b id="sR">1</b> of 8</span><span><b id="sA">0</b> running</span><span><b id="sS">0</b> stopped by the agent</span><span><b id="sC">0</b> clones</span><span class="win">Leader <b id="sL">–</b></span></div>
+    <div class="fig" id="boardFig"><svg id="boardSvg" role="img" aria-label="Configs as rows filling chunk by chunk together; weak configs stop early, the top ones are cloned, one finishes as the winner"></svg></div>
+    <p class="note">Illustration of one experiment. Every row is a config, every cell a chunk of data. All configs finish chunk 1 before any starts chunk 2.</p>
+  </div>
+</div></header>
+
+<section class="band ink"><div class="wrap">
+  <h2>Go wide, then narrow down with evidence.</h2>
+  <div class="three">
+    <div><h3>Start wide</h3><p>Write a grid or random search over chunkers, retrievers, rerankers, prompts, models, LoRA ranks and learning rates. Hundreds of configs take a few lines.</p></div>
+    <div><h3>Learn early</h3><p>Every config sees the same small chunk of data before any sees the next, so after a few minutes you already have a fair ranking with confidence ranges.</p></div>
+    <div><h3>Converge</h3><p>Stop the clear losers, clone the leaders with small changes, and spend the rest of your budget where it matters.</p></div>
+  </div>
+</div></section>
+
+<section class="band" id="how"><div class="wrap split">
+  <div>
+    <h2>One by one wastes the first hour.</h2>
+    <p class="lede" style="margin-top:16px">Run configs one at a time and you learn nothing about config 40 until 39 have finished. Tunely splits the data into chunks and rotates every config through them together. On a GPU, configs take turns on one loaded base model, each with its own LoRA adapter and optimizer state, so even a free T4 holds eight or more.</p>
+    <div class="cards" style="grid-template-columns:minmax(0,1fr)">
+      <div><h3>Shared work, built once</h3><p>Chunking, BM25 and vector indexes, embedding and reranker models, base models and tokenizers are built once and reused by every config that needs them. The dashboard counts each reuse.</p></div>
+    </div>
+  </div>
+  <div class="race" aria-label="Comparison of when you get a first ranking">
+    <div><div class="lab"><span>One by one: four configs, eight chunks each</span><b>First ranking after 32 chunks</b></div>
+      <div class="track" id="seq"></div></div>
+    <div><div class="lab"><span>Tunely: the same four, in lockstep</span><b>First ranking after 4 chunks</b></div>
+      <div class="track" id="par"></div></div>
+    <p class="note">Dark cells are the work done before you can compare all four configs. Red cells are the moment you can.</p>
+  </div>
+</div></section>
+
+<section class="band" id="control" style="background:var(--soft)"><div class="wrap">
+  <h2>Steer runs while they train.</h2>
+  <p class="lede" style="margin-top:16px">Interactive Control works from the dashboard or from your notebook. Each command takes effect within a second, and runs pick up where they left off.</p>
+  <div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+    <div><span class="op">stop</span><h3>Stop</h3><p>Pause a run that is clearly behind. Its adapter and optimizer state are kept.</p></div>
+    <div><span class="op">resume</span><h3>Resume</h3><p>Bring a stopped run back on the next chunk, exactly where it paused.</p></div>
+    <div><span class="op">clone</span><h3>Clone with changes</h3><p>Copy a leader with a new learning rate, top-k or prompt and race it against the original.</p></div>
+    <div><span class="op">warm start</span><h3>Warm start</h3><p>Start the clone from the parent's trained weights instead of from scratch.</p></div>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap split">
+  <div>
+    <h2>An agent with hard limits and a paper trail.</h2>
+    <p class="lede" style="margin-top:16px">AutoPilot ranks runs by your goals, stops clear losers once their range falls below the leader's, and explores around the winners. The budget guard sits below it, so no policy can break your limits.</p>
+    <div class="limits">
+      <div><b>$</b><h3>Spend never exceeds the cap</h3><p>Every API call and GPU chunk reserves its worst-case cost first. If it doesn't fit, it doesn't start.</p></div>
+      <div><b>⏱</b><h3>Time never runs over</h3><p>A chunk only starts if its projected time fits, and running chunks are cut at the deadline.</p></div>
+      <div><b>≡</b><h3>Every decision has a reason</h3><p>Written to the audit log with its numbers before it is applied, through the same path as your clicks.</p></div>
+    </div>
+  </div>
+  <div>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th>After chunk</th><th>Action</th><th>Reason</th></tr></thead>
+      <tbody>
+        <tr><td class="t">2</td><td class="a s">stop run 17</td><td>accuracy 0.48–0.57 lies below leader run 4 at 0.71–0.80 (99% ranges)</td></tr>
+        <tr><td class="t">2</td><td class="a s">stop run 23</td><td>no better than run 4 on accuracy, and costs 4.1× more per sample</td></tr>
+        <tr><td class="t">3</td><td class="a">clone run 4</td><td>leader; trying top_k 5 → 8, reranker kept</td></tr>
+        <tr><td class="t">3</td><td class="a">clone run 9</td><td>second place; trying chunk_size 512 → 256, warm start</td></tr>
+        <tr><td class="t">6</td><td class="a s">finish</td><td>leader's whole range is above the 0.75 target</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">Example audit log entries, in the form AutoPilot writes them.</p>
+  </div>
+</div></section>
+
+<section class="band" id="tradeoffs" style="border-top:1px solid var(--rule)"><div class="wrap">
+  <div class="split" style="align-items:end">
+    <h2>Only a handful of configs are worth keeping.</h2>
+    <p class="lede">Rank by quality, cost per sample and latency in any order. The Pareto view shows the configs no other config beats on every goal, and re-ranks instantly without re-running anything.</p>
+  </div>
+  <div class="fig pfig" id="pFig" style="margin-top:28px"><svg id="pSvg" role="img" aria-label="Scatter of 162 configs, accuracy against cost per sample, with the Pareto front highlighted"></svg></div>
+  <p class="note">The 162 configs of <code>tunely demo</code>, a simulated RAG sweep, plotted from its expected accuracy and cost per sample.</p>
+</div></section>
+
+<section class="band ink" id="speed"><div class="wrap split" style="align-items:center">
+  <div>
+    <div class="big">20.8×</div>
+    <h2 style="margin-top:12px">faster to a winner in our benchmark.</h2>
+  </div>
+  <div>
+    <p class="lede">40 RAG configs on 160 questions, with 10 ms per API call and 0.5 s index builds. One by one took 91.2 s. Tunely picked the same winner in 4.4 s, by making API calls in parallel, building each index once, and stopping 30 of the 40 configs early.</p>
+    <div class="race" style="margin-top:24px">
+      <div><div class="lab"><span>One by one</span><b>91.2 s</b></div><div class="track"><span class="c" style="flex:none;width:100%"></span></div></div>
+      <div><div class="lab"><span>Tunely</span><b>4.4 s</b></div><div class="track"><span class="h" style="flex:none;width:4.8%"></span></div></div>
+    </div>
+    <p class="note">Simulated workload; reproduce it with <code>python benchmarks/speed.py</code>. Real gains depend on how much work your configs share.</p>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>What you can tune.</h2>
+  <div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">
+    <div><h3>RAG pipelines</h3><p>Chunking with LangChain splitters, BM25, FAISS dense and hybrid retrieval, cross-encoder reranking, prompts, and any LLM through LiteLLM. Scored with nDCG, recall and MRR from the answer key, plus LLM-as-judge.</p></div>
+    <div><h3>Fine-tuning</h3><p>SFT, DPO and GRPO with LoRA through Hugging Face TRL and PEFT. One base model per GPU, an adapter per run, and Ray for several GPUs.</p></div>
+    <div><h3>Your own workloads</h3><p>Subclass <code>Worker</code> and implement <code>run_chunk</code>. You get the scheduler, live control, the agent, budgets, the dashboard and MLflow tracking for free.</p></div>
+  </div>
+</div></section>
+
+<section class="band" id="quickstart" style="background:var(--soft)"><div class="wrap split">
+  <div>
+    <h2>Fifty-four RAG pipelines in one cell.</h2>
+    <p class="lede" style="margin-top:16px">Define the search, set a budget and goals, and call <code>run_evals</code>. Open the dashboard with <code>tunely start</code> to watch and steer. No API key or GPU? <code>tunely demo</code> runs a simulated 162-config sweep.</p>
+  </div>
+  <div class="code"><button class="copy" data-copy="qs">Copy</button><pre id="qs"><span class="k">from</span> tunely <span class="k">import</span> Experiment, GridSearch, Budget, AutoPilot, Goal
+<span class="k">from</span> tunely.rag <span class="k">import</span> load_beir
+
+fiqa = load_beir(<span class="k">"fiqa"</span>, max_queries=200, max_docs=4000)
+configs = GridSearch({
+    <span class="k">"chunker"</span>:   [{<span class="k">"method"</span>: <span class="k">"recursive"</span>, <span class="k">"chunk_size"</span>: s}
+                  <span class="k">for</span> s <span class="k">in</span> (256, 512, 1024)],
+    <span class="k">"retriever"</span>: [<span class="k">"bm25"</span>, <span class="k">"dense"</span>, <span class="k">"hybrid"</span>],
+    <span class="k">"top_k"</span>:     [3, 5, 8],
+    <span class="k">"reranker"</span>:  [None, <span class="k">"cross-encoder/ms-marco-MiniLM-L-6-v2"</span>],
+    <span class="k">"generator"</span>: {<span class="k">"model"</span>: <span class="k">"anthropic/claude-haiku-5-5"</span>},
+})                                          <span class="c"># 54 configs</span>
+
+results = Experiment(<span class="k">"fiqa"</span>).run_evals(
+    configs, fiqa, num_chunks=8,
+    budget=Budget(max_cost_usd=5, max_minutes=30),
+    automation=AutoPilot([Goal(<span class="k">"ndcg@10"</span>),
+                          Goal(<span class="k">"cost_per_sample"</span>, <span class="k">"min"</span>)]),
+)
+results.best()</pre></div>
+</div></section>
+
+<section class="band" id="tutorials"><div class="wrap">
+  <h2>Four tutorials that run on a free Colab T4.</h2>
+  <div class="tut">
+    <a href="https://github.com/ayeshashafqat-netizen/tunely/blob/main/notebooks/01_rag_fiqa.ipynb"><b>RAG</b><h3>FiQA retrieval sweep</h3><p>100+ pipelines, live steering, the agent and the Pareto view. Runs on CPU.</p><span>Open notebook →</span></a>
+    <a href="https://github.com/ayeshashafqat-netizen/tunely/blob/main/notebooks/02_sft.ipynb"><b>SFT</b><h3>Supervised fine-tuning</h3><p>Eight LoRA configs sharing one T4, with clones mid-training.</p><span>Open notebook →</span></a>
+    <a href="https://github.com/ayeshashafqat-netizen/tunely/blob/main/notebooks/03_dpo.ipynb"><b>DPO</b><h3>Preference tuning</h3><p>Compare DPO settings and warm-start from the best run.</p><span>Open notebook →</span></a>
+    <a href="https://github.com/ayeshashafqat-netizen/tunely/blob/main/notebooks/04_grpo_gsm8k.ipynb"><b>GRPO</b><h3>Maths with rewards</h3><p>Reinforcement learning on GSM8K with verifiable rewards.</p><span>Open notebook →</span></a>
+  </div>
+</div></section>
+
+<section class="band end"><div class="wrap split" style="align-items:center">
+  <h2>Stop guessing which config wins. Run them all.</h2>
+  <div style="display:grid;gap:16px">
+    <p class="lede">Free and open source under Apache 2.0. Install it, start the dashboard, and run your first sweep in minutes.</p>
+    <div class="cmd"><code id="pip2">pip install "tunely[all] @ git+https://github.com/ayeshashafqat-netizen/tunely"</code><button class="copy" data-copy="pip2">Copy</button></div>
+    <div class="cta"><a class="btn hot" href="https://github.com/ayeshashafqat-netizen/tunely">Star on GitHub</a><a class="btn" href="https://github.com/ayeshashafqat-netizen/tunely/tree/main/docs">Read the docs</a></div>
+  </div>
+</div></section>
+
+<footer class="band"><div class="wrap">
+  <div><a class="logo" href="#top"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M7 2v10a6 6 0 0 0 12 0V2" fill="none" stroke="#ff4a1c" stroke-width="3.2" stroke-linecap="round"/><path d="M13 18v6" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/></svg>Tunely</a>
+    <p class="small">Open-source AI experimentation engine. Apache 2.0.</p></div>
+  <div><h4>Product</h4><ul><li><a href="#how">How it works</a></li><li><a href="#control">Interactive Control</a></li><li><a href="#tradeoffs">Pareto view</a></li><li><a href="#speed">Benchmark</a></li></ul></div>
+  <div><h4>Learn</h4><ul><li><a href="https://github.com/ayeshashafqat-netizen/tunely/blob/main/docs/quickstart.md">Quickstart</a></li><li><a href="https://github.com/ayeshashafqat-netizen/tunely/blob/main/docs/concepts.md">Concepts</a></li><li><a href="https://github.com/ayeshashafqat-netizen/tunely/blob/main/docs/automation.md">Automation agent</a></li><li><a href="#tutorials">Tutorials</a></li></ul></div>
+  <div><h4>Community</h4><ul><li><a href="https://github.com/ayeshashafqat-netizen/tunely">GitHub</a></li><li><a href="https://github.com/ayeshashafqat-netizen/tunely/issues">Issues</a></li><li><a href="https://github.com/ayeshashafqat-netizen/tunely/discussions">Discussions</a></li><li><a href="https://github.com/ayeshashafqat-netizen/tunely/blob/main/LICENSE">License</a></li></ul></div>
+</div></footer>
+
+<script>
+{
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+/* copy buttons */
+for (const b of document.querySelectorAll('[data-copy]')) b.addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(document.getElementById(b.dataset.copy).textContent); b.textContent = 'Copied'; }
+  catch { b.textContent = 'Select and copy'; }
+  setTimeout(() => b.textContent = 'Copy', 1600);
+});
+
+/* sequential vs lockstep tracks: 4 configs x 8 chunks */
+const seq = document.getElementById('seq'), par = document.getElementById('par');
+seq.innerHTML = Array.from({length: 32}, (_, i) => `<span class="${i < 31 ? 'c' : 'h'}"></span>`).join('');
+par.innerHTML = Array.from({length: 32}, (_, i) => `<span class="${i < 3 ? 'c' : i === 3 ? 'h' : ''}"></span>`).join('');
+
+/* live chunk board */
+const svg = document.getElementById('boardSvg'), fig = document.getElementById('boardFig');
+const CH = 8, ROUND = 1300;
+let lanes = [], t0 = performance.now(), W = 0, H = 0;
+function rng(seed) { let s = seed; return () => (s = s * 16807 % 2147483647) / 2147483647; }
+function setup() {
+  const r = rng(7), n = W < 520 ? 9 : 15;
+  lanes = Array.from({length: n}, (_, i) => ({id: i + 1, q: .45 + r() * .35, start: 0, stop: CH, parent: null, noise: Array.from({length: CH}, () => (r() - .5))}));
+  const top = [...lanes].sort((a, b) => b.q - a.q);
+  const losers = top.slice(-Math.round(n * .45));
+  losers.forEach((l, i) => l.stop = i < losers.length / 2 ? 2 : 4);
+  const mid = top.slice(Math.ceil(n * .35), n - losers.length);
+  mid.forEach(l => l.stop = 5);
+  const p1 = top[0], p2 = top[1];
+  lanes.push({id: n + 1, q: p1.q + .06, start: 3, stop: CH, parent: p1.id, noise: p1.noise.map(x => -x * .5)});
+  lanes.push({id: n + 2, q: p2.q - .02, start: 3, stop: 6, parent: p2.id, noise: p2.noise});
+  lanes.push({id: n + 3, q: p1.q + .02, start: 5, stop: CH, parent: p1.id, noise: p2.noise.map(x => x * .6)});
+}
+function score(l, k) { // running mean after k chunks, noisy early, converging
+  let s = 0; for (let i = 0; i < k; i++) s += l.q + l.noise[i] * .5 / Math.sqrt(i + 1); return k ? s / k : 0;
+}
+function draw(now) {
+  const el = (performance.now() - t0) / ROUND, cycle = CH + 2.5;
+  const p = reduce ? CH + .99 : el % cycle;           // progress in chunks
+  const round = Math.min(CH, Math.floor(p) + 1);
+  const left = W < 520 ? 64 : 92, right = W < 520 ? 56 : 120, top = 6, bot = 26;
+  const n = lanes.length, rowH = (H - top - bot) / n, cw = (W - left - right) / CH;
+  const hot = css('--hot'), ink = css('--ink'), off = css('--off'), mute = css('--mute');
+  let out = '', act = 0, stp = 0, cl = 0, best = null;
+  lanes.forEach((l, i) => {
+    const y = top + i * rowH, end = Math.min(l.stop, p), done = Math.max(0, Math.min(end, CH) - l.start);
+    const visible = p >= l.start;
+    if (l.parent && visible) cl++;
+    const stopped = p >= l.stop && l.stop < CH;
+    if (visible && !stopped && p < CH) act++;
+    if (stopped) stp++;
+    const k = Math.floor(l.start + done), sc = score(l, Math.max(0, k - l.start));
+    if (visible && !stopped && k > l.start && (!best || sc > best.sc)) best = {l, sc};
+    l._sc = sc; l._k = k; l._stopped = stopped; l._vis = visible;
+    out += `<text x="${left - 10}" y="${y + rowH / 2 + 5}" text-anchor="end" fill="${visible ? (stopped ? mute : ink) : off}">${l.parent ? (W < 520 ? '↳' : '↳ clone') + ' ' : (W < 520 ? '#' : 'config ')}${String(l.id).padStart(2, '0')}</text>`;
+    for (let c = 0; c < CH; c++) {
+      const x = left + c * cw + 1, fill = c < l.start ? 'none' : Math.min(1, Math.max(0, end - c));
+      if (fill === 'none') continue;
+      out += `<rect x="${x}" y="${y + 2}" width="${cw - 3}" height="${rowH - 5}" rx="3" fill="${off}" opacity="${stopped && c >= l.stop ? .35 : 1}"/>`;
+      if (fill > 0) out += `<rect class="f" data-i="${i}" x="${x}" y="${y + 2}" width="${(cw - 3) * fill}" height="${rowH - 5}" rx="3" fill="${stopped ? mute : ink}" opacity="${stopped ? .45 : .9}"/>`;
+    }
+    if (l.parent && visible) {
+      const pi = lanes.findIndex(q => q.id === l.parent), py = top + pi * rowH + rowH / 2, x0 = left + l.start * cw - 6;
+      out += `<path d="M${x0} ${py} V${y + rowH / 2} h5" fill="none" stroke="${hot}" stroke-width="1.5" stroke-dasharray="3 3"/>`;
+    }
+    if (visible && k > l.start) out += `<text x="${W - right + 10}" y="${y + rowH / 2 + 5}" fill="${stopped ? mute : ink}" style="font-variant-numeric:tabular-nums">${sc.toFixed(2)}${stopped ? (W < 520 ? ' ×' : '  stopped') : ''}</text>`;
+  });
+  if (best) { // repaint the leader in vermilion
+    const i = lanes.indexOf(best.l);
+    out = out.replace(new RegExp(`(class="f" data-i="${i}"[^>]*fill=")[^"]+`, 'g'), `$1${hot}`);
+  }
+  for (let c = 0; c < CH; c++) if (W >= 520 || c % 2 === 0) out += `<text x="${left + c * cw + cw / 2}" y="${H - 6}" text-anchor="middle" fill="${mute}">${c + 1}</text>`;
+  const cx = left + Math.min(p, CH) * cw;
+  if (p < CH) out += `<line x1="${cx}" x2="${cx}" y1="${top}" y2="${H - bot + 4}" stroke="${hot}" stroke-width="2"/>`;
+  svg.innerHTML = out;
+  document.getElementById('sR').textContent = round;
+  document.getElementById('sA').textContent = p >= CH ? 0 : act;
+  document.getElementById('sS').textContent = stp;
+  document.getElementById('sC').textContent = cl;
+  document.getElementById('sL').textContent = best ? `${best.l.parent ? 'clone' : 'config'} ${String(best.l.id).padStart(2, '0')}, ${best.sc.toFixed(2)}` : '–';
+  if (!reduce) requestAnimationFrame(draw);
+}
+const boardRO = new ResizeObserver(() => { const w = fig.clientWidth, h = fig.clientHeight, small = (w < 520) !== (W < 520) || !lanes.length; W = w; H = h; if (small) setup(); if (reduce) draw(); });
+boardRO.observe(fig);
+if (!reduce) requestAnimationFrame(draw);
+
+/* Pareto chart from the demo sweep's model (src/tunely/demo.py) */
+const MODELS = {"small-llm": [0.00002, 0], "medium-llm": [0.00012, .05], "large-llm": [0.0006, .09]};
+const pts = [];
+for (const cs of [256, 512, 1024]) for (const rt of ["bm25", "dense", "hybrid"]) for (const k of [3, 5, 8]) for (const rr of [0, 1]) for (const m in MODELS) {
+  const q = Math.min(.95, .42 + {bm25: 0, dense: .06, hybrid: .1}[rt] + {256: .03, 512: .05, 1024: 0}[cs] + {3: 0, 5: .03, 8: .02}[k] + (rr ? .07 : 0) + MODELS[m][1]);
+  pts.push({q, c: MODELS[m][0] * (1 + k / 4), label: `${rt}, top-${k}, ${cs}${rr ? ', rerank' : ''}, ${m}`});
+}
+const front = pts.filter(a => !pts.some(b => b !== a && b.q >= a.q && b.c <= a.c && (b.q > a.q || b.c < a.c)));
+const uniq = []; for (const f of front.sort((a, b) => a.c - b.c)) if (!uniq.some(u => u.q === f.q && u.c === f.c)) uniq.push(f);
+const ps = document.getElementById('pSvg'), pf = document.getElementById('pFig');
+function drawP() {
+  const W = pf.clientWidth, H = pf.clientHeight, narrow = W < 520;
+  const L = narrow ? 44 : 60, R = narrow ? 12 : 220, T = 16, B = 46;
+  const lx = v => Math.log10(v), x0 = lx(2e-5), x1 = lx(1.4e-3), y0 = .4, y1 = 1;
+  const X = v => L + (lx(v) - x0) / (x1 - x0) * (W - L - R), Y = v => T + (1 - (v - y0) / (y1 - y0)) * (H - T - B);
+  const hot = css('--hot'), ink = css('--ink'), mute = css('--mute'), rule = css('--rule');
+  let o = '';
+  for (const v of [.5, .6, .7, .8, .9, 1]) o += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="${rule}"/><text x="${L - 8}" y="${Y(v) + 5}" text-anchor="end" fill="${mute}">${v.toFixed(1)}</text>`;
+  for (const [v, t] of [[3e-5, '$0.00003'], [1e-4, '$0.0001'], [3e-4, '$0.0003'], [1e-3, '$0.001']]) if (!narrow || v !== 3e-5) o += `<text x="${X(v)}" y="${H - B + 22}" text-anchor="middle" fill="${mute}">${t}</text>`;
+  o += `<text x="${L}" y="${H - 4}" fill="${mute}">Cost per sample, log scale →</text>`;
+  o += `<text x="${L + 6}" y="${T + 14}" fill="${mute}">Accuracy ↑</text>`;
+  for (const p of pts) o += `<circle cx="${X(p.c)}" cy="${Y(p.q)}" r="4.5" fill="${ink}" opacity=".22"/>`;
+  o += `<path d="${uniq.map((p, i) => `${i ? 'L' : 'M'}${X(p.c)} ${Y(p.q)}`).join(' ')}" fill="none" stroke="${hot}" stroke-width="2.5"/>`;
+  for (const p of uniq) o += `<circle cx="${X(p.c)}" cy="${Y(p.q)}" r="6.5" fill="${hot}" stroke="${css('--bg')}" stroke-width="2"><title>${p.label}: accuracy ${p.q.toFixed(2)}, $${p.c.toFixed(5)} per sample</title></circle>`;
+  if (!narrow) { const last = uniq[uniq.length - 1], ax = W - R + 14;
+    o += `<line x1="${X(last.c) + 9}" y1="${Y(last.q)}" x2="${ax - 4}" y2="${Y(last.q)}" stroke="${hot}"/>`;
+    o += `<text x="${ax}" y="${Y(last.q) - 4}" fill="${ink}" font-weight="600">${uniq.length} of ${pts.length} configs</text><text x="${ax}" y="${Y(last.q) + 16}" fill="${mute}">are on the Pareto front</text>`;
+    o += `<text x="${ax}" y="${Y(last.q) + 36}" fill="${mute}">top: ${last.q.toFixed(2)} accuracy</text>`; }
+  ps.innerHTML = o;
+}
+const pRO = new ResizeObserver(drawP); pRO.observe(pf);
+}
+</script>
+</body>
+</html>
