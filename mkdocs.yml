@@ -1,12 +1,17 @@
 site_name: Tunely
+site_url: https://ayeshashafqat-netizen.github.io/tunely/
 site_description: Run hundreds of RAG and fine-tuning configs at once, steer them live, get the best one back.
 repo_url: https://github.com/ayeshashafqat-netizen/tunely
 theme:
   name: material
   palette:
     - scheme: default
+      primary: deep orange
+      accent: amber
       toggle: {icon: material/brightness-7, name: Dark mode}
     - scheme: slate
+      primary: deep orange
+      accent: amber
       toggle: {icon: material/brightness-4, name: Light mode}
   features: [navigation.sections, content.code.copy]
 markdown_extensions:

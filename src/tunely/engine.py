@@ -28,6 +28,7 @@ from .agent import AutoPilot, Decision
 from .budget import Budget, BudgetExhausted, BudgetGuard, Reservation, TaskMeter
 from .cache import SharedCache
 from .metrics import aggregate_chunk_values
+from .ranking import rank_runs
 from .store import Store
 from .tracking import Tracker
 from .worker import Chunk, ChunkResult, TaskCancelled, TaskContext, Worker
@@ -578,7 +579,7 @@ class Engine:
         best = None
         if self.agent:
             scored = [r for r in self._runs() if r["chunks_done"] > 0]
-            ranked = self.agent.rank(scored)
+            ranked = rank_runs(scored, self.agent.goals)   # same ranking as the leaderboard
             best = ranked[0] if ranked else None
         builds = self.cache.total_builds()
         dupes = self.cache.duplicate_builds()

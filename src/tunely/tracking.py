@@ -115,3 +115,6 @@ def make_tracker(tracking: Any) -> Tracker:
         if tracking not in ("auto",):
             log.info("mlflow is not installed; tracking disabled (pip install 'tunely[tracking]')")
         return Tracker()
+    except Exception as exc:  # tracking must never break an experiment
+        log.warning("MLflow tracking disabled: %s", exc)
+        return Tracker()

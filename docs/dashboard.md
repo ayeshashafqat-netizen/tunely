@@ -21,5 +21,20 @@ When `mlflow` is installed (`tunely[tracking]`), Tunely mirrors everything to it
 - every run becomes an MLflow run, with the flattened config as params;
 - every running estimate (mean, `_lo`, `_hi`) becomes a metric, with `step` set to the chunk number.
 
-Browse it with `mlflow ui --backend-store-uri ~/.tunely/mlruns`. Pass `Experiment(name, tracking=None)`
-to turn it off.
+`tunely[tracking]` installs `mlflow-skinny`, which records runs but has no web UI. To browse them, install
+the full package and point it at Tunely's folder. MLflow 3.x needs `MLFLOW_ALLOW_FILE_STORE=true` to open a
+folder store:
+
+```bash
+pip install mlflow
+MLFLOW_ALLOW_FILE_STORE=true mlflow ui --backend-store-uri ~/.tunely/mlruns       # macOS / Linux
+```
+
+```powershell
+pip install mlflow
+$env:MLFLOW_ALLOW_FILE_STORE = "true"; mlflow ui --backend-store-uri "$HOME\.tunely\mlruns"   # Windows
+```
+
+Then open http://127.0.0.1:5000. To send runs to an MLflow server you already use, set `TUNELY_MLFLOW_URI`
+(or `MLFLOW_TRACKING_URI`). Pass `Experiment(name, tracking=None)` to turn tracking off. If MLflow can't
+start, Tunely logs a warning and the experiment carries on without it.

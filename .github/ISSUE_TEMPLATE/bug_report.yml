@@ -1,0 +1,42 @@
+name: Bug report
+description: Something in Tunely doesn't work as documented.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for reporting. The details below let us reproduce the problem quickly.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you run, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: How to reproduce
+      description: The smallest code or commands that show the problem.
+      render: python
+    validations:
+      required: true
+  - type: textarea
+    id: error
+    attributes:
+      label: Error message or log
+      description: Paste the full traceback or the relevant part of the output.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Tunely version
+      description: Output of `tunely version`
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      description: Operating system, Python version, GPU (if any), and the extras you installed, e.g. "Windows 11, Python 3.12, no GPU, tunely[rag,tracking]"
+    validations:
+      required: true

@@ -40,4 +40,7 @@ def mlflow_uri() -> str:
     uri = os.environ.get("TUNELY_MLFLOW_URI") or os.environ.get("MLFLOW_TRACKING_URI")
     if uri:
         return uri
+    # The default is a local folder store. MLflow 3.x refuses folder stores unless
+    # this opt-out is set; it only applies to the default, never to a URI you give.
+    os.environ.setdefault("MLFLOW_ALLOW_FILE_STORE", "true")
     return (home() / "mlruns").resolve().as_uri()
