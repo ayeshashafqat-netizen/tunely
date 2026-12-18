@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -53,7 +53,7 @@
       
     
     
-    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -412,6 +412,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#open-models-on-your-own-gpu" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Open models on your own GPU
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#your-own-prompt" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Your own prompt
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#metrics" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -641,6 +663,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#open-models-on-your-own-gpu" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Open models on your own GPU
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#your-own-prompt" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Your own prompt
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#metrics" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -684,7 +728,8 @@
 
 <h1 id="rag-experiments">RAG experiments<a class="headerlink" href="#rag-experiments" title="Permanent link">&para;</a></h1>
 <div class="highlight"><pre><span></span><code><span class="n">results</span> <span class="o">=</span> <span class="n">Experiment</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span><span class="o">.</span><span class="n">run_evals</span><span class="p">(</span><span class="n">configs</span><span class="p">,</span> <span class="n">dataset</span><span class="p">,</span> <span class="n">num_chunks</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span> <span class="n">concurrency</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">llm_concurrency</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span>
-                                       <span class="n">budget</span><span class="o">=...</span><span class="p">,</span> <span class="n">automation</span><span class="o">=...</span><span class="p">,</span> <span class="n">background</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+                                       <span class="n">budget</span><span class="o">=...</span><span class="p">,</span> <span class="n">automation</span><span class="o">=...</span><span class="p">,</span> <span class="n">background</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+                                       <span class="n">prompt_fn</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">metric_fn</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
 </code></pre></div>
 <p><code>dataset</code> is a <code>RagDataset</code>: a corpus, queries with graded relevant documents, and optional reference
 answers. Loaders: <code>load_beir("fiqa" | "scifact" | "nfcorpus", max_queries=..., max_docs=...)</code> and
@@ -724,7 +769,7 @@ answers. Loaders: <code>load_beir("fiqa" | "scifact" | "nfcorpus", max_queries=.
 </tr>
 <tr>
 <td><code>generator</code></td>
-<td><code>{"model": &lt;LiteLLM model&gt;, "prompt": ..., "max_tokens": ..., "temperature": ..., "pricing": {"input": $/1M, "output": $/1M}}</code></td>
+<td><code>{"model": &lt;LiteLLM model&gt; or "local/&lt;Hugging Face id&gt;", "prompt": ..., "max_tokens": ..., "temperature": ..., "pricing": {"input": $/1M, "output": $/1M}}</code></td>
 </tr>
 <tr>
 <td><code>judge</code></td>
@@ -737,6 +782,34 @@ answers. Loaders: <code>load_beir("fiqa" | "scifact" | "nfcorpus", max_queries=.
 <p>Reasoning models spend part of <code>max_tokens</code> on thinking, so give them 1–2K. Current Claude models reject
 non-default <code>temperature</code>, so leave it out for them. For models LiteLLM has no price for, add <code>pricing</code>;
 otherwise they are refused under a spend limit.</p>
+<h2 id="open-models-on-your-own-gpu">Open models on your own GPU<a class="headerlink" href="#open-models-on-your-own-gpu" title="Permanent link">&para;</a></h2>
+<p>Set the generator (or judge) model to <code>local/&lt;Hugging Face model id&gt;</code> to run it on this machine, with no API
+key and no per-token cost:</p>
+<div class="highlight"><pre><span></span><code><span class="s2">"generator"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"model"</span><span class="p">:</span> <span class="s2">"local/Qwen/Qwen2.5-0.5B-Instruct"</span><span class="p">,</span> <span class="s2">"max_tokens"</span><span class="p">:</span> <span class="mi">256</span><span class="p">,</span> <span class="s2">"temperature"</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">,</span>
+              <span class="s2">"backend"</span><span class="p">:</span> <span class="s2">"auto"</span><span class="p">,</span> <span class="s2">"dtype"</span><span class="p">:</span> <span class="s2">"half"</span><span class="p">,</span> <span class="s2">"gpu_memory_utilization"</span><span class="p">:</span> <span class="mf">0.5</span><span class="p">,</span> <span class="s2">"max_model_len"</span><span class="p">:</span> <span class="mi">2048</span><span class="p">}</span>
+</code></pre></div>
+<ul>
+<li><strong><code>backend</code></strong>: <code>"auto"</code> (default) uses <a href="https://github.com/vllm-project/vllm">vLLM</a> when it is installed
+  and a GPU is visible, otherwise Hugging Face Transformers. Set <code>"vllm"</code> or <code>"transformers"</code> to force one.</li>
+<li><strong><code>dtype</code></strong>: <code>"half"</code>, <code>"bfloat16"</code>, <code>"float32"</code> or <code>"auto"</code>. On CPU, <code>"auto"</code> means float32.</li>
+<li><strong><code>gpu_memory_utilization</code></strong> and <strong><code>max_model_len</code></strong>: vLLM only. 0.5 leaves room for the embedding and
+  reranker models on a 16 GB T4.</li>
+</ul>
+<p>The model is loaded once per experiment and shared by every config that names the same model and load
+settings (it appears as <code>generator_model</code> under shared work). Each chunk's questions go to it in one batch.
+Local models cost $0 against <code>max_cost_usd</code>; <code>max_minutes</code> still applies. Install with
+<code>pip install "tunely[rag,local]"</code>, plus <code>pip install vllm</code> on a GPU machine for speed.
+<a href="https://github.com/ayeshashafqat-netizen/tunely/blob/main/notebooks/05_local_model_gpu.ipynb">Tutorial 5</a>
+runs this on a free Colab T4.</p>
+<h2 id="your-own-prompt">Your own prompt<a class="headerlink" href="#your-own-prompt" title="Permanent link">&para;</a></h2>
+<p><code>prompt_fn(question, passages, config)</code> returns the chat messages the generator sees, replacing <code>prompt</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">prompt_fn</span><span class="p">(</span><span class="n">question</span><span class="p">,</span> <span class="n">passages</span><span class="p">,</span> <span class="n">config</span><span class="p">):</span>
+    <span class="n">context</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"[</span><span class="si">{</span><span class="n">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="si">}</span><span class="s2">] </span><span class="si">{</span><span class="n">p</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">p</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">passages</span><span class="p">))</span>
+    <span class="k">return</span> <span class="p">[{</span><span class="s2">"role"</span><span class="p">:</span> <span class="s2">"system"</span><span class="p">,</span> <span class="s2">"content"</span><span class="p">:</span> <span class="s2">"Answer from the passages only. Cite them like [1]."</span><span class="p">},</span>
+            <span class="p">{</span><span class="s2">"role"</span><span class="p">:</span> <span class="s2">"user"</span><span class="p">,</span> <span class="s2">"content"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">context</span><span class="si">}</span><span class="se">\n\n</span><span class="s2">Question: </span><span class="si">{</span><span class="n">question</span><span class="si">}</span><span class="s2">"</span><span class="p">}]</span>
+
+<span class="n">exp</span><span class="o">.</span><span class="n">run_evals</span><span class="p">(</span><span class="n">configs</span><span class="p">,</span> <span class="n">dataset</span><span class="p">,</span> <span class="n">prompt_fn</span><span class="o">=</span><span class="n">prompt_fn</span><span class="p">)</span>
+</code></pre></div>
 <h2 id="metrics">Metrics<a class="headerlink" href="#metrics" title="Permanent link">&para;</a></h2>
 <ul>
 <li><code>ndcg@10</code>, <code>recall@5</code>, <code>recall@10</code>, <code>mrr@10</code>: the document ranking against the answer key.</li>
@@ -745,11 +818,19 @@ otherwise they are refused under a spend limit.</p>
 <li>With a generator, <code>answer_f1</code>: token F1 against the reference answer.</li>
 <li>With a judge, <code>judge_correct</code>: 0/1.</li>
 </ul>
-<p>Add your own with <code>RagWorker(dataset, metric_fn=lambda query, passages, answer, config, retrieved_docs: {...})</code>.</p>
+<p>Add your own with <code>metric_fn(query, passages, answer, config, retrieved_docs) -&gt; {name: number}</code>. It is
+called once per question and must return one number per score; the scores get running estimates and ranges
+like the built-in ones and can be used as goals.</p>
+<div class="highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">metric_fn</span><span class="p">(</span><span class="n">query</span><span class="p">,</span> <span class="n">passages</span><span class="p">,</span> <span class="n">answer</span><span class="p">,</span> <span class="n">config</span><span class="p">,</span> <span class="n">retrieved_docs</span><span class="p">):</span>
+    <span class="k">return</span> <span class="p">{</span><span class="s2">"cites_a_passage"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="s2">"["</span> <span class="ow">in</span> <span class="n">answer</span><span class="p">),</span> <span class="s2">"answer_words"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">answer</span><span class="o">.</span><span class="n">split</span><span class="p">()))}</span>
+
+<span class="n">exp</span><span class="o">.</span><span class="n">run_evals</span><span class="p">(</span><span class="n">configs</span><span class="p">,</span> <span class="n">dataset</span><span class="p">,</span> <span class="n">metric_fn</span><span class="o">=</span><span class="n">metric_fn</span><span class="p">,</span>
+              <span class="n">automation</span><span class="o">=</span><span class="n">AutoPilot</span><span class="p">([</span><span class="n">Goal</span><span class="p">(</span><span class="s2">"ndcg@10"</span><span class="p">),</span> <span class="n">Goal</span><span class="p">(</span><span class="s2">"cites_a_passage"</span><span class="p">)]))</span>
+</code></pre></div>
 <h2 id="shared-work">Shared work<a class="headerlink" href="#shared-work" title="Permanent link">&para;</a></h2>
 <p>These stages are built once per experiment: <code>chunking</code> (per chunker), <code>bm25_index</code> (per chunker),
 <code>embedding_model</code> (per name), <code>dense_index</code> (per chunker × embedding), <code>query_embeddings</code> (per embedding)
-and <code>reranker_model</code> (per name).</p>
+<code>reranker_model</code> (per name) and <code>generator_model</code> / <code>judge_model</code> (per local model and load settings).</p>
 
 
 

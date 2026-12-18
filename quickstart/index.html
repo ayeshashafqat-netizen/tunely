@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -53,7 +53,7 @@
       
     
     
-    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -347,6 +347,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#in-a-notebook" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        In a notebook
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#your-first-sweep" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -619,6 +630,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#in-a-notebook" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        In a notebook
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#your-first-sweep" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -663,10 +685,21 @@
 <h1 id="quickstart">Quickstart<a class="headerlink" href="#quickstart" title="Permanent link">&para;</a></h1>
 <div class="highlight"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"tunely[rag,tracking] @ git+https://github.com/ayeshashafqat-netizen/tunely"</span>
 tunely<span class="w"> </span>start<span class="w">            </span><span class="c1"># dashboard at http://localhost:8851 (add --detach to run in the background)</span>
-tunely<span class="w"> </span>demo<span class="w">             </span><span class="c1"># in a second terminal: a simulated 162-config sweep, no keys needed</span>
+tunely<span class="w"> </span>demo<span class="w">             </span><span class="c1"># in a second terminal: a simulated sweep of 64 setups (from 162 options), no keys needed</span>
+tunely<span class="w"> </span>doctor<span class="w">           </span><span class="c1"># checks Python, extras, GPU, API keys (yes/no only) and the state folder</span>
+tunely<span class="w"> </span>init<span class="w">             </span><span class="c1"># copies the five tutorial notebooks into ./tunely_tutorials</span>
 </code></pre></div>
-<p>In a notebook, <code>import tunely.notebook as tn; tn.dashboard()</code> starts the server inside the kernel and
-shows the dashboard inline. This also works in Colab.</p>
+<h2 id="in-a-notebook">In a notebook<a class="headerlink" href="#in-a-notebook" title="Permanent link">&para;</a></h2>
+<p>Start the experiment with <code>background=True</code>, then show the control panel:</p>
+<div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">tunely.notebook</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">tn</span>
+<span class="n">handle</span> <span class="o">=</span> <span class="n">exp</span><span class="o">.</span><span class="n">run_evals</span><span class="p">(</span><span class="n">configs</span><span class="p">,</span> <span class="n">dataset</span><span class="p">,</span> <span class="n">num_chunks</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span> <span class="n">background</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">panel</span> <span class="o">=</span> <span class="n">tn</span><span class="o">.</span><span class="n">panel</span><span class="p">(</span><span class="n">exp</span><span class="p">)</span>      <span class="c1"># live leaderboard + Stop / Resume / Clone / Delete, refreshed every 2 s</span>
+<span class="n">results</span> <span class="o">=</span> <span class="n">handle</span><span class="o">.</span><span class="n">wait</span><span class="p">()</span>
+</code></pre></div>
+<p>The panel is drawn with notebook widgets (<code>pip install "tunely[notebook]"</code>; preinstalled in Colab), so it
+works in Colab and Jupyter without serving a web page. The run has to be in the background so the notebook
+can handle button clicks while it runs. On your own machine, <code>tn.dashboard()</code> starts the server inside the
+kernel and shows the full web dashboard inline.</p>
 <h2 id="your-first-sweep">Your first sweep<a class="headerlink" href="#your-first-sweep" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">tunely</span><span class="w"> </span><span class="kn">import</span> <span class="n">Experiment</span><span class="p">,</span> <span class="n">GridSearch</span><span class="p">,</span> <span class="n">AutoPilot</span><span class="p">,</span> <span class="n">Goal</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">tunely.rag</span><span class="w"> </span><span class="kn">import</span> <span class="n">toy_dataset</span>            <span class="c1"># or load_beir("fiqa") / load_beir("scifact")</span>
@@ -708,6 +741,14 @@ shows the dashboard inline. This also works in Colab.</p>
 <tr>
 <td><code>tunely demo</code></td>
 <td>Runs a simulated sweep with the automation agent</td>
+</tr>
+<tr>
+<td><code>tunely init [folder] [--force]</code></td>
+<td>Copies the tutorial notebooks (default folder <code>tunely_tutorials</code>)</td>
+</tr>
+<tr>
+<td><code>tunely doctor</code></td>
+<td>Checks the setup; exits with code 1 if something is broken</td>
 </tr>
 </tbody>
 </table>

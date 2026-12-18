@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -53,7 +53,7 @@
       
     
     
-    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -685,8 +685,11 @@
 <h1 id="fine-tuning-sft-dpo-grpo">Fine-tuning (SFT, DPO, GRPO)<a class="headerlink" href="#fine-tuning-sft-dpo-grpo" title="Permanent link">&para;</a></h1>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">tunely.fit</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_sft</span><span class="p">,</span> <span class="n">load_dpo</span><span class="p">,</span> <span class="n">load_gsm8k</span>
 <span class="n">train</span><span class="p">,</span> <span class="n">evals</span> <span class="o">=</span> <span class="n">load_sft</span><span class="p">(</span><span class="n">n_train</span><span class="o">=</span><span class="mi">480</span><span class="p">,</span> <span class="n">n_eval</span><span class="o">=</span><span class="mi">32</span><span class="p">)</span>
-<span class="n">results</span> <span class="o">=</span> <span class="n">Experiment</span><span class="p">(</span><span class="s2">"sft"</span><span class="p">)</span><span class="o">.</span><span class="n">run_fit</span><span class="p">(</span><span class="n">configs</span><span class="p">,</span> <span class="n">train</span><span class="p">,</span> <span class="n">evals</span><span class="p">,</span> <span class="n">num_chunks</span><span class="o">=</span><span class="mi">6</span><span class="p">,</span> <span class="n">epochs</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">num_gpus</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+<span class="n">results</span> <span class="o">=</span> <span class="n">Experiment</span><span class="p">(</span><span class="s2">"sft"</span><span class="p">)</span><span class="o">.</span><span class="n">run_fit</span><span class="p">(</span><span class="n">configs</span><span class="p">,</span> <span class="n">train</span><span class="p">,</span> <span class="n">evals</span><span class="p">,</span> <span class="n">num_chunks</span><span class="o">=</span><span class="mi">6</span><span class="p">,</span> <span class="n">epochs</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">num_gpus</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+                                    <span class="n">worker_options</span><span class="o">=</span><span class="p">{</span><span class="s2">"max_models_on_gpu"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="s2">"offload_optimizer"</span><span class="p">:</span> <span class="kc">False</span><span class="p">})</span>
 </code></pre></div>
+<p><code>worker_options</code> go to <code>FitWorker</code>: <code>max_models_on_gpu</code>, <code>offload_optimizer</code>, <code>eval_every</code>,
+<code>eval_batch_size</code>, <code>grpo_eval_max_tokens</code>, <code>checkpoint_dir</code>, <code>device</code>.</p>
 <h2 id="how-configs-share-a-gpu">How configs share a GPU<a class="headerlink" href="#how-configs-share-a-gpu" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>One base model, many adapters.</strong> A base model is loaded once and wrapped as a PEFT model. Every run

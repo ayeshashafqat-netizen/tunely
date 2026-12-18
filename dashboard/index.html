@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -53,7 +53,7 @@
       
     
     
-    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -639,7 +639,10 @@
 
 
 <h1 id="dashboard-and-tracking">Dashboard and tracking<a class="headerlink" href="#dashboard-and-tracking" title="Permanent link">&para;</a></h1>
-<p><code>tunely start</code> serves the dashboard at <code>http://localhost:8851</code>. It has these parts:</p>
+<p><code>tunely start</code> serves the dashboard at <code>http://localhost:8851</code>. In a notebook, <code>tn.panel(exp)</code> shows a
+lighter version inside the notebook itself (leaderboard, spend and time, IC Ops buttons): see
+<a href="../quickstart/#in-a-notebook">Quickstart</a>.</p>
+<p>The dashboard has these parts:</p>
 <ul>
 <li><strong>Experiments</strong> with live status, plus spend and time bars against the limits.</li>
 <li><strong>Leaderboard and IC Ops panel</strong>: estimates with 95% ranges, progress, lineage (clone, agent, warm),
