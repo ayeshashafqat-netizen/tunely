@@ -260,21 +260,39 @@ class Experiment:
         return self.results()
 
     def run_evals(self, configs, dataset, num_chunks: int = 4, concurrency: int = 4,
-                  llm_concurrency: int = 8, **kwargs) -> Results | RunHandle:
-        """RAG / context-engineering evals over a ``tunely.rag.RagDataset`` (CPU + API models)."""
+                  llm_concurrency: int = 8, metric_fn=None, prompt_fn=None, **kwargs) -> Results | RunHandle:
+        """RAG / context-engineering evals over a ``tunely.rag.RagDataset``.
+
+        API models run on CPU; ``local/<model>`` generators run an open model on this machine
+        (vLLM on a GPU, else Transformers). ``prompt_fn(question, passages, config) -> messages``
+        and ``metric_fn(query, passages, answer, config, retrieved_docs) -> {name: number}`` let
+        you build the prompt and add scores yourself.
+        """
         from .rag import RagWorker
 
-        worker = RagWorker(dataset, llm_concurrency=llm_concurrency)
+        if "worker" in kwargs:
+            raise TypeError("run_evals builds its own RagWorker; pass metric_fn= / prompt_fn= here, "
+                            "or call Experiment.run(configs, worker=..., data=dataset.queries, kind='evals')")
+        worker = RagWorker(dataset, llm_concurrency=llm_concurrency, metric_fn=metric_fn, prompt_fn=prompt_fn)
         return self.run(configs, worker=worker, data=dataset.queries, num_chunks=num_chunks,
                         concurrency=concurrency, kind="evals", **kwargs)
 
     def run_fit(self, configs, train_dataset, eval_dataset=None, num_chunks: int = 4, epochs: int = 1,
-                num_gpus: int | None = None, eval_fn=None, **kwargs) -> Results | RunHandle:
-        """SFT / DPO / GRPO with LoRA. One GPU: configs take turns chunk by chunk. Several: Ray."""
+                num_gpus: int | None = None, eval_fn=None, worker_options: dict | None = None,
+                **kwargs) -> Results | RunHandle:
+        """SFT / DPO / GRPO with LoRA. One GPU: configs take turns chunk by chunk. Several: Ray.
+
+        ``worker_options`` go to ``FitWorker``, e.g. ``{"max_models_on_gpu": 2, "offload_optimizer": True,
+        "eval_every": 2, "grpo_eval_max_tokens": 160}``.
+        """
         from .fit import FitWorker
 
+        if "worker" in kwargs:
+            raise TypeError("run_fit builds its own FitWorker; pass its options as worker_options={...}")
+        options = dict(worker_options or {})
+
         def factory():
-            return FitWorker(eval_dataset=eval_dataset, eval_fn=eval_fn)
+            return FitWorker(eval_dataset=eval_dataset, eval_fn=eval_fn, **options)
 
         if num_gpus is None:
             try:

@@ -23,6 +23,16 @@ Metrics per question: ``ndcg@10``, ``recall@5``, ``recall@10``, ``mrr@10`` (docu
 the answer key), ``context_recall`` (answer-key documents inside the ``top_k`` passages the generator
 sees), ``context_chars``, ``latency_s``; with a generator, ``answer_f1`` against the reference answer;
 with a judge, ``judge_correct`` (0/1). Add your own with ``metric_fn``.
+
+Local open models (``"model": "local/<hugging face id>"``, see ``tunely.rag.local``) answer a whole
+chunk of questions in one batch; API models are called per question in parallel threads.
+
+Custom hooks:
+
+* ``prompt_fn(question, passages, config) -> messages`` builds the generator's chat messages
+  (default: the config's ``prompt`` template).
+* ``metric_fn(query, passages, answer, config, retrieved_docs) -> {name: number}`` adds scores,
+  one number per score for each question.
 """
 
 from __future__ import annotations
@@ -35,12 +45,14 @@ from ..worker import ChunkResult, TaskContext, Worker
 from .chunking import split_documents
 from .data import Query, RagDataset
 from .llm import LLMClient
+from .local import is_local, load_key, load_local
 from .retrieval import BM25Index, DenseIndex, embed, fuse, load_embedder, load_reranker
 from .scoring import JUDGE_PROMPT, build_messages, mrr_at, ndcg_at, recall_at, token_f1
 
 DEFAULT_EMBEDDING = "sentence-transformers/all-MiniLM-L6-v2"
 
 MetricFn = Callable[..., dict]
+PromptFn = Callable[[str, list, dict], list]
 
 
 class RagWorker(Worker):
@@ -48,10 +60,12 @@ class RagWorker(Worker):
     max_parallel = 4
 
     def __init__(self, dataset: RagDataset, llm_concurrency: int = 8, metric_fn: MetricFn | None = None,
-                 retrieve_depth: int = 50, eval_ks: tuple[int, ...] = (5, 10), llm: LLMClient | None = None):
+                 retrieve_depth: int = 50, eval_ks: tuple[int, ...] = (5, 10), llm: LLMClient | None = None,
+                 prompt_fn: PromptFn | None = None):
         self.dataset = dataset
         self.llm_concurrency = llm_concurrency
         self.metric_fn = metric_fn
+        self.prompt_fn = prompt_fn
         self.retrieve_depth = retrieve_depth
         self.eval_ks = eval_ks
         self.llm = llm or LLMClient()
@@ -97,6 +111,13 @@ class RagWorker(Worker):
             out["rerank"] = cache.get_or_build("reranker_model", rr["model"], lambda: load_reranker(rr["model"]),
                                                description=f"load {rr['model']}")
             out["candidates"] = int(rr.get("candidates", 20))
+        for role in ("generator", "judge"):
+            spec = cfg.get(role)
+            if spec and is_local(spec.get("model")):
+                key = load_key(spec)
+                out[f"local_{role}"] = cache.get_or_build(
+                    "generator_model", key, lambda key=key: load_local(key),
+                    description=f"load {spec['model']} ({spec.get('backend', 'auto')} backend)")
         return out
 
     # ------------------------------------------------------------------ one question
@@ -122,7 +143,13 @@ class RagWorker(Worker):
             ids = reranked + ids[res["candidates"]:]
         return ids
 
-    def _one(self, ctx: TaskContext, res: dict, q: Query) -> dict[str, float]:
+    def _messages(self, gen: dict, q: Query, context: list[str], cfg: dict) -> list[dict]:
+        if self.prompt_fn:
+            return self.prompt_fn(q.text, context, cfg)
+        return build_messages(gen.get("prompt"), q.text, context)
+
+    def _prepare(self, ctx: TaskContext, res: dict, q: Query) -> dict:
+        """Retrieval and retrieval metrics for one question."""
         ctx.check()
         cfg = ctx.config
         t0 = time.perf_counter()
@@ -143,47 +170,111 @@ class RagWorker(Worker):
         m["mrr@10"] = mrr_at(docs, q.relevant, 10)
         m["context_recall"] = (len(context_docs & set(q.relevant)) / len(q.relevant)) if q.relevant else 0.0
         m["context_chars"] = float(sum(len(c) for c in context))
+        return {"q": q, "m": m, "docs": docs, "context": context, "answer": None, "verdict": None,
+                "seconds": time.perf_counter() - t0}
 
-        answer = None
-        gen = cfg.get("generator")
-        if gen:
-            ctx.check()
-            r = self.llm.complete(ctx.budget, gen["model"], build_messages(gen.get("prompt"), q.text, context),
-                                  max_tokens=int(gen.get("max_tokens", 1024)),
-                                  temperature=gen.get("temperature"), pricing=gen.get("pricing"))
-            answer = r.text
-            if q.answer:
-                m["answer_f1"] = token_f1(answer, q.answer)
-            judge = cfg.get("judge")
-            if judge and q.answer:
-                ctx.check()
-                j = self.llm.complete(
-                    ctx.budget, judge["model"],
-                    [{"role": "user", "content": JUDGE_PROMPT.format(question=q.text, reference=q.answer,
-                                                                     answer=answer)}],
-                    max_tokens=int(judge.get("max_tokens", 1024)), temperature=judge.get("temperature"),
-                    pricing=judge.get("pricing"))
-                verdict = j.text.strip().lower().split()
-                m["judge_correct"] = 1.0 if verdict and verdict[-1].strip(".!*'\"") == "yes" or (
-                    verdict and verdict[0].strip(".!*'\"") == "yes") else 0.0
-        m["latency_s"] = time.perf_counter() - t0
+    def _api_generate(self, ctx: TaskContext, item: dict) -> None:
+        gen = ctx.config["generator"]
+        ctx.check()
+        t0 = time.perf_counter()
+        r = self.llm.complete(ctx.budget, gen["model"], self._messages(gen, item["q"], item["context"], ctx.config),
+                              max_tokens=int(gen.get("max_tokens", 1024)),
+                              temperature=gen.get("temperature"), pricing=gen.get("pricing"))
+        item["answer"] = r.text
+        item["seconds"] += time.perf_counter() - t0
+
+    def _judge_messages(self, item: dict) -> list[dict]:
+        q = item["q"]
+        return [{"role": "user", "content": JUDGE_PROMPT.format(question=q.text, reference=q.answer,
+                                                                answer=item["answer"])}]
+
+    def _api_judge(self, ctx: TaskContext, item: dict) -> None:
+        judge = ctx.config["judge"]
+        ctx.check()
+        t0 = time.perf_counter()
+        j = self.llm.complete(ctx.budget, judge["model"], self._judge_messages(item),
+                              max_tokens=int(judge.get("max_tokens", 1024)), temperature=judge.get("temperature"),
+                              pricing=judge.get("pricing"))
+        item["verdict"] = j.text
+        item["seconds"] += time.perf_counter() - t0
+
+    def _finish(self, ctx: TaskContext, item: dict) -> dict[str, float]:
+        cfg, q, m, answer = ctx.config, item["q"], item["m"], item["answer"]
+        if answer is not None and q.answer:
+            m["answer_f1"] = token_f1(answer, q.answer)
+        if item["verdict"] is not None:
+            verdict = item["verdict"].strip().lower().split()
+            m["judge_correct"] = 1.0 if verdict and verdict[-1].strip(".!*'\"") == "yes" or (
+                verdict and verdict[0].strip(".!*'\"") == "yes") else 0.0
+        m["latency_s"] = item["seconds"]
         if self.metric_fn:
-            extra = self.metric_fn(query=q, passages=context, answer=answer, config=cfg, retrieved_docs=docs)
-            m.update({k: float(v) for k, v in (extra or {}).items()})
+            extra = self.metric_fn(query=q, passages=item["context"], answer=answer, config=cfg,
+                                   retrieved_docs=item["docs"])
+            for k, v in (extra or {}).items():
+                try:
+                    m[k] = float(v)
+                except (TypeError, ValueError) as exc:
+                    raise TypeError(f"metric_fn must return one number per score for each question; "
+                                    f"{k!r} was {type(v).__name__}") from exc
         return m
 
-    def run_chunk(self, ctx: TaskContext) -> ChunkResult:
-        res = self._resources(ctx.config, ctx.cache)
-        pool = self._pool or ThreadPoolExecutor(max_workers=self.llm_concurrency)
-        futures = [pool.submit(self._one, ctx, res, q) for q in ctx.chunk.data]
-        rows = []
+    def _one(self, ctx: TaskContext, res: dict, q: Query) -> dict[str, float]:
+        """Whole pipeline for one question, with API models."""
+        item = self._prepare(ctx, res, q)
+        cfg = ctx.config
+        if cfg.get("generator"):
+            self._api_generate(ctx, item)
+            if cfg.get("judge") and q.answer:
+                self._api_judge(ctx, item)
+        return self._finish(ctx, item)
+
+    def _local_batch(self, ctx: TaskContext, model, spec: dict, items: list[dict], convs: list[list[dict]],
+                     key: str) -> None:
+        """One batched call to a local model; its time is shared out across the questions."""
+        ctx.check()
+        t0 = time.perf_counter()
+        outs = model.generate(convs, max_tokens=int(spec.get("max_tokens", 256)),
+                              temperature=spec.get("temperature"), top_p=spec.get("top_p"), seed=spec.get("seed"))
+        share = (time.perf_counter() - t0) / max(1, len(items))
+        for item, (text, _, _) in zip(items, outs):
+            item[key] = text
+            item["seconds"] += share
+
+    def _gather(self, futures) -> list:
+        out = []
         try:
             for f in futures:
-                rows.append(f.result())
+                out.append(f.result())
         except BaseException:
             for f in futures:
                 f.cancel()
             raise
+        return out
+
+    def run_chunk(self, ctx: TaskContext) -> ChunkResult:
+        res = self._resources(ctx.config, ctx.cache)
+        pool = self._pool or ThreadPoolExecutor(max_workers=self.llm_concurrency)
+        cfg = ctx.config
+        questions = list(ctx.chunk.data)
+        if "local_generator" not in res and "local_judge" not in res:
+            rows = self._gather([pool.submit(self._one, ctx, res, q) for q in questions])
+        else:
+            items = self._gather([pool.submit(self._prepare, ctx, res, q) for q in questions])
+            gen = cfg.get("generator")
+            if gen:
+                if "local_generator" in res:
+                    convs = [self._messages(gen, it["q"], it["context"], cfg) for it in items]
+                    self._local_batch(ctx, res["local_generator"], gen, items, convs, "answer")
+                else:
+                    self._gather([pool.submit(self._api_generate, ctx, it) for it in items])
+                judged = [it for it in items if cfg.get("judge") and it["q"].answer]
+                if judged:
+                    if "local_judge" in res:
+                        convs = [self._judge_messages(it) for it in judged]
+                        self._local_batch(ctx, res["local_judge"], cfg["judge"], judged, convs, "verdict")
+                    else:
+                        self._gather([pool.submit(self._api_judge, ctx, it) for it in judged])
+            rows = [self._finish(ctx, it) for it in items]
         values: dict[str, list[float]] = {}
         for row in rows:
             for k, v in row.items():

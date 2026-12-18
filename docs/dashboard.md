@@ -1,6 +1,10 @@
 # Dashboard and tracking
 
-`tunely start` serves the dashboard at `http://localhost:8851`. It has these parts:
+`tunely start` serves the dashboard at `http://localhost:8851`. In a notebook, `tn.panel(exp)` shows a
+lighter version inside the notebook itself (leaderboard, spend and time, IC Ops buttons): see
+[Quickstart](quickstart.md#in-a-notebook).
+
+The dashboard has these parts:
 
 - **Experiments** with live status, plus spend and time bars against the limits.
 - **Leaderboard and IC Ops panel**: estimates with 95% ranges, progress, lineage (clone, agent, warm),

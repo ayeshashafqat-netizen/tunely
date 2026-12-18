@@ -13,6 +13,7 @@ time and spend limits.
 pip install "tunely[rag,tracking] @ git+https://github.com/ayeshashafqat-netizen/tunely"   # RAG on CPU
 pip install "tunely[all] @ git+https://github.com/ayeshashafqat-netizen/tunely"            # + fine-tuning, multi-GPU
 tunely start                                                                  # server + dashboard
+tunely doctor                                                                 # check this machine
 ```
 
 ```python
@@ -37,18 +38,20 @@ results = Experiment("fiqa").run_evals(
 results.best()
 ```
 
-No API key or GPU? `tunely demo` runs a simulated 162-config sweep you can watch and steer in the dashboard.
+No API key or GPU? `tunely demo` runs a simulated sweep of 64 setups (sampled from 162 options) you can watch
+and steer in the dashboard. In a notebook, start a run with `background=True` and call
+`tunely.notebook.panel(exp)` for a live leaderboard with Stop / Resume / Clone / Delete buttons.
 
 ## What it does
 
 | | |
 |---|---|
 | **Multi-config spec** | `GridSearch` / `RandomSearch` over nested dicts. Hundreds of configs take a few lines. |
-| **RAG evals** (`run_evals`) | Chunking (LangChain splitters), BM25 + FAISS dense + hybrid fusion, cross-encoder rerankers, any LLM through LiteLLM, LLM-as-judge. Retrieval metrics (nDCG, recall, MRR) come from the answer key. |
+| **RAG evals** (`run_evals`) | Chunking (LangChain splitters), BM25 + FAISS dense + hybrid fusion, cross-encoder rerankers, any LLM through LiteLLM or an open model on your own GPU (`local/<model>`, vLLM or Transformers), LLM-as-judge. Retrieval metrics (nDCG, recall, MRR) come from the answer key; add your own prompt and scores with `prompt_fn` / `metric_fn`. |
 | **Fine-tuning** (`run_fit`) | SFT, DPO and GRPO with LoRA through Hugging Face TRL + PEFT. |
 | **Hyperparallel engine** | The data is split into chunks, and every config runs chunk 1 before any config runs chunk 2. On a GPU, configs take turns: one base model stays loaded, each config has its own LoRA adapter inside it, and optimizer state follows each run. With several GPUs, Ray runs one worker per GPU. |
 | **Shared work** | Chunking, indexes, embedding and reranker models, base models and tokenizers are built once per experiment and reused by every config that needs them. Reuse is counted and shown. |
-| **Interactive Control** | Stop, resume, clone-with-changes or warm-start any run from the dashboard or from code. Each op takes effect within a second. |
+| **Interactive Control** | Stop, resume, clone-with-changes or warm-start any run from the dashboard, the in-notebook panel, or code. Each op takes effect within a second. |
 | **Automation agent** | Ranked goals, CI-based stopping of clear losers, exploration around winners, an optional target, and a reason for every decision in the audit log. Hard time and spend limits are enforced below the agent. |
 | **Dashboard and tracking** | Live leaderboard with 95% ranges, an IC Ops panel, a Pareto view that re-ranks without re-running, the audit log and shared-work stats. Every run is mirrored to MLflow. |
 
@@ -69,6 +72,9 @@ cut at the deadline. Models without a known price are refused under a spend limi
 | [02 SFT](notebooks/02_sft.ipynb) | 8 LoRA configs sharing one T4 |
 | [03 DPO](notebooks/03_dpo.ipynb) | Preference tuning, warm start from SFT |
 | [04 GRPO on GSM8K](notebooks/04_grpo_gsm8k.ipynb) | RL with verifiable rewards on maths problems |
+| [05 Local model on a GPU](notebooks/05_local_model_gpu.ipynb) | RAG with Qwen2.5-0.5B on the Colab GPU, own prompt and metric, $0 |
+
+`tunely init` copies all five into a local folder.
 
 ## Speed
 

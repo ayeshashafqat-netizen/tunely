@@ -1,4 +1,5 @@
-"""``tunely`` command line: start / stop / status the server and dashboard, run a demo."""
+"""``tunely`` command line: start / stop / status the server and dashboard, run a demo, copy the
+tutorials (``init``) and check the setup (``doctor``)."""
 
 from __future__ import annotations
 
@@ -162,6 +163,158 @@ def demo(
 
     main(seconds_per_sample=seconds_per_sample, num_samples=samples, num_chunks=chunks,
          num_configs=configs, max_cost_usd=max_cost, max_minutes=max_minutes)
+
+
+TUTORIALS = ["01_rag_fiqa.ipynb", "02_sft.ipynb", "03_dpo.ipynb", "04_grpo_gsm8k.ipynb",
+             "05_local_model_gpu.ipynb"]
+RAW = "https://raw.githubusercontent.com/ayeshashafqat-netizen/tunely/main/notebooks/"
+
+
+def _tutorial_source() -> Path | None:
+    """Bundled notebooks (installed package) or the repo's notebooks/ (editable install)."""
+    here = Path(__file__).resolve().parent
+    for cand in (here / "_notebooks", here.parents[1] / "notebooks"):
+        if (cand / TUTORIALS[0]).exists():
+            return cand
+    return None
+
+
+@app.command()
+def init(
+    dest: Path = typer.Argument(Path("tunely_tutorials"), help="Folder to copy the tutorials into."),  # noqa: B008
+    force: bool = typer.Option(False, "--force", help="Overwrite notebooks that already exist."),
+):
+    """Copy the tutorial notebooks into a folder, ready to open in Jupyter or VS Code."""
+    import shutil
+    import urllib.request
+
+    dest.mkdir(parents=True, exist_ok=True)
+    src = _tutorial_source()
+    copied, skipped = [], []
+    for name in TUTORIALS:
+        target = dest / name
+        if target.exists() and not force:
+            skipped.append(name)
+            continue
+        if src is not None and (src / name).exists():
+            shutil.copyfile(src / name, target)
+        else:
+            try:
+                with urllib.request.urlopen(RAW + name, timeout=30) as r:
+                    target.write_bytes(r.read())
+            except OSError as exc:
+                typer.echo(f"could not get {name}: {exc}", err=True)
+                continue
+        copied.append(name)
+    for name in copied:
+        typer.echo(f"  copied  {dest / name}")
+    for name in skipped:
+        typer.echo(f"  kept    {dest / name} (exists; --force to overwrite)")
+    typer.echo("Next: `tunely start`, then open a notebook. 01 runs on CPU; 02-05 want a GPU.")
+
+
+def _dist_version(*names: str) -> str | None:
+    from importlib.metadata import PackageNotFoundError
+    from importlib.metadata import version as dist_version
+
+    for name in names:
+        try:
+            return dist_version(name)
+        except PackageNotFoundError:
+            continue
+    return None
+
+
+@app.command()
+def doctor():
+    """Check this machine: Python, installed extras, GPU, API keys, state folder and server."""
+    import platform
+    import socket
+
+    ok, warn, bad = "  ok ", "  -- ", "  !! "
+    problems = 0
+
+    def line(mark: str, text: str) -> None:
+        typer.echo(f"{mark}{text}")
+
+    typer.echo(f"Tunely {__version__}")
+    py = sys.version_info
+    if py >= (3, 10):
+        line(ok, f"Python {py.major}.{py.minor}.{py.micro} on {platform.system()} {platform.release()}")
+    else:
+        line(bad, f"Python {py.major}.{py.minor}: Tunely needs 3.10 or newer")
+        problems += 1
+    if os.environ.get("COLAB_RELEASE_TAG") or "google.colab" in sys.modules:
+        line(ok, "running in Google Colab")
+
+    typer.echo("Extras")
+    groups = {
+        "rag (RAG on CPU)": [("litellm",), ("datasets",), ("langchain-text-splitters",),
+                             ("sentence-transformers",), ("faiss-cpu", "faiss-gpu", "faiss")],
+        "fit (fine-tuning)": [("torch",), ("transformers",), ("trl",), ("peft",), ("accelerate",)],
+        "local models": [("transformers",), ("torch",)],
+        "tracking (MLflow)": [("mlflow-skinny", "mlflow")],
+        "multigpu (Ray)": [("ray",)],
+        "notebook panel": [("ipywidgets",)],
+    }
+    for group, pkgs in groups.items():
+        found = [(alts[0], _dist_version(*alts)) for alts in pkgs]
+        missing = [n for n, v in found if v is None]
+        if not missing:
+            line(ok, f"{group}: " + ", ".join(f"{n} {v}" for n, v in found))
+        else:
+            line(warn, f"{group}: missing {', '.join(missing)}")
+    vllm = _dist_version("vllm")
+    line(ok if vllm else warn, f"vLLM {vllm} (fast local models on GPU)" if vllm
+         else "vLLM not installed: local models use Transformers (slower); `pip install vllm` on a GPU machine")
+
+    typer.echo("GPU")
+    if _dist_version("torch"):
+        try:
+            import torch
+
+            if torch.cuda.is_available():
+                for i in range(torch.cuda.device_count()):
+                    prop = torch.cuda.get_device_properties(i)
+                    line(ok, f"cuda:{i} {prop.name}, {prop.total_memory / 2**30:.0f} GB, "
+                             f"compute {prop.major}.{prop.minor}")
+            else:
+                line(warn, f"no CUDA GPU visible to torch {torch.__version__}: fine for RAG, "
+                           "fine-tuning needs an NVIDIA GPU (Colab: Runtime > Change runtime type > T4 GPU)")
+        except Exception as exc:  # noqa: BLE001
+            line(bad, f"torch failed to load: {exc}")
+            problems += 1
+    else:
+        line(warn, "torch not installed (only needed for fine-tuning and local models)")
+
+    typer.echo("API keys (values are never shown)")
+    keys = ["ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "HF_TOKEN"]
+    present = [k for k in keys if os.environ.get(k)]
+    line(ok if present else warn, ("set: " + ", ".join(present)) if present
+         else "none set: RAG tutorials fall back to offline stand-ins")
+
+    typer.echo("State")
+    home = settings.home()
+    try:
+        probe = home / ".doctor-write-test"
+        probe.write_text("ok")
+        probe.unlink()
+        line(ok, f"{home} is writable (database: {settings.db_path().name})")
+    except OSError as exc:
+        line(bad, f"{home} is not writable: {exc} (set TUNELY_HOME to another folder)")
+        problems += 1
+    pid = _running_pid()
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.settimeout(0.2)
+        port_busy = sock.connect_ex(("127.0.0.1", settings.DEFAULT_PORT)) == 0
+    if pid:
+        line(ok, f"server running (pid {pid})")
+    elif port_busy:
+        line(warn, f"port {settings.DEFAULT_PORT} is in use by another program: `tunely start --port 8860`")
+    else:
+        line(ok, f"server not running; port {settings.DEFAULT_PORT} is free for `tunely start`")
+    typer.echo("All checks passed." if problems == 0 else f"{problems} problem(s) found.")
+    raise typer.Exit(code=1 if problems else 0)
 
 
 @app.command()

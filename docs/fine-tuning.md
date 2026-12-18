@@ -3,8 +3,12 @@
 ```python
 from tunely.fit import load_sft, load_dpo, load_gsm8k
 train, evals = load_sft(n_train=480, n_eval=32)
-results = Experiment("sft").run_fit(configs, train, evals, num_chunks=6, epochs=1, num_gpus=None)
+results = Experiment("sft").run_fit(configs, train, evals, num_chunks=6, epochs=1, num_gpus=None,
+                                    worker_options={"max_models_on_gpu": 1, "offload_optimizer": False})
 ```
+
+`worker_options` go to `FitWorker`: `max_models_on_gpu`, `offload_optimizer`, `eval_every`,
+`eval_batch_size`, `grpo_eval_max_tokens`, `checkpoint_dir`, `device`.
 
 ## How configs share a GPU
 

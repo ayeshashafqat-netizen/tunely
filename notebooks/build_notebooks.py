@@ -1,4 +1,4 @@
-"""Generate the four Colab tutorials. Edit here, then: python notebooks/build_notebooks.py"""
+"""Generate the five Colab tutorials. Edit here, then: python notebooks/build_notebooks.py"""
 
 from __future__ import annotations
 
@@ -33,9 +33,19 @@ def badge(name: str) -> str:
             f"(https://colab.research.google.com/github/{path}/blob/main/notebooks/{name})")
 
 
-DASHBOARD = code("""
+PANEL_MD = md("""
+## Watch and steer it live
+The panel below refreshes every 2 seconds: one row per config, with its score so far and the 95% range,
+spend and time against your limits. Pick a run and press **Stop**, **Resume**, **Delete**, or **Clone**
+(type the changes as JSON, e.g. `{"lr": 1e-4}`, and tick *warm start* to continue from its weights).
+Every press takes effect within a second and is written to the audit log.
+
+*On your own machine you can also open the full web dashboard with `tn.dashboard()`.*
+""")
+
+PANEL = code("""
 import tunely.notebook as tn
-tn.dashboard()   # live leaderboard, IC Ops panel, Pareto view and audit log
+panel = tn.panel(exp)
 """)
 
 # --------------------------------------------------------------------------- RAG
@@ -119,7 +129,6 @@ configs = GridSearch({
 })
 len(configs)
 """),
-    DASHBOARD,
     md("""
 ## Run — with limits and the automation agent
 Goals are ranked: first maximise `judge_correct`, then minimise cost. Shared work (chunking, indexes,
@@ -133,12 +142,14 @@ handle = exp.run_evals(
     configs, fiqa, num_chunks=8, concurrency=8, llm_concurrency=16,
     budget=Budget(max_cost_usd=3.0, max_minutes=30),
     automation=AutoPilot([Goal("judge_correct"), Goal("cost_per_sample", "min")], min_chunks=2, max_new_runs=12),
-    background=True,   # keep the notebook free so you can steer from code too
+    background=True,   # keep the notebook free for the panel buttons and for code
 )
 """),
+    PANEL_MD,
+    PANEL,
     md("""
-## Steer it live (Interactive Control)
-Use the dashboard buttons, or code. Each op takes effect within a second.
+## Or steer it from code
+The same operations as the panel buttons.
 """),
     code("""
 import time; time.sleep(30)
@@ -204,13 +215,18 @@ configs = GridSearch({
 })
 len(configs)
 """),
-    DASHBOARD,
     code("""
 from tunely import Experiment, AutoPilot, Goal, Budget
 exp = Experiment("sft-smollm2")
-results = exp.run_fit(configs, train, evals, num_chunks=6,
-                      budget=Budget(max_minutes=40),
-                      automation=AutoPilot([Goal("eval_loss", "min")], min_chunks=2, max_new_runs=4))
+handle = exp.run_fit(configs, train, evals, num_chunks=6,
+                     budget=Budget(max_minutes=40),
+                     automation=AutoPilot([Goal("eval_loss", "min")], min_chunks=2, max_new_runs=4),
+                     background=True)
+"""),
+    PANEL_MD,
+    PANEL,
+    code("""
+results = handle.wait()   # returns when every run has finished, been stopped, or a limit is reached
 results
 """),
     md("Adapters of finished runs are saved under `~/.tunely/checkpoints/`. Load the winner:"),
@@ -255,17 +271,23 @@ configs = GridSearch({
 })
 len(configs)
 """),
-    DASHBOARD,
     code("""
 from tunely import Experiment, AutoPilot, Goal, Budget
 exp = Experiment("dpo-smollm2")
-results = exp.run_fit(configs, train, evals, num_chunks=4, budget=Budget(max_minutes=40),
-                      automation=AutoPilot([Goal("reward_accuracy"), Goal("reward_margin")], min_chunks=2))
+handle = exp.run_fit(configs, train, evals, num_chunks=4, budget=Budget(max_minutes=40),
+                     automation=AutoPilot([Goal("reward_accuracy"), Goal("reward_margin")], min_chunks=2),
+                     background=True)
+"""),
+    PANEL_MD,
+    PANEL,
+    code("""
+results = handle.wait()
 results
 """),
     md("""
-**Warm start:** clone the best SFT adapter into DPO. In the dashboard, *Clone…* a finished SFT run with
-`{"trainer": "dpo", "beta": 0.1}` and tick *warm start* — the DPO run starts from the SFT weights.
+**Warm start:** clone the best SFT adapter into DPO. In the panel (or dashboard), pick a finished SFT run,
+type `{"trainer": "dpo", "beta": 0.1}`, tick *warm start* and press **Clone** — the DPO run starts from the
+SFT weights. From code: `exp.clone(run_id, {"trainer": "dpo", "beta": 0.1}, warm_start=True)`.
 """),
 ]
 
@@ -299,14 +321,18 @@ configs = GridSearch({
 })
 len(configs)
 """),
-    DASHBOARD,
     code("""
 from tunely import Experiment, AutoPilot, Goal, Budget
-from tunely.fit import FitWorker
 exp = Experiment("grpo-gsm8k")
-results = exp.run(configs, worker=FitWorker(eval_dataset=evals, grpo_eval_max_tokens=160), data=train,
-                  num_chunks=3, kind="fit", budget=Budget(max_minutes=50),
-                  automation=AutoPilot([Goal("eval_gsm8k_correct")], min_chunks=2, explore=False))
+handle = exp.run_fit(configs, train, evals, num_chunks=3, budget=Budget(max_minutes=50),
+                     worker_options={"grpo_eval_max_tokens": 160},
+                     automation=AutoPilot([Goal("eval_gsm8k_correct")], min_chunks=2, explore=False),
+                     background=True)
+"""),
+    PANEL_MD,
+    PANEL,
+    code("""
+results = handle.wait()
 results
 """),
     md("""
@@ -315,10 +341,126 @@ Custom rewards: register any function `f(completions, **columns) -> list[float]`
 """),
 ]
 
+# --------------------------------------------------------------------------- local model
+
+local = [
+    md(f"""
+# Tunely tutorial 5 — RAG with an open model on a free Colab GPU
+
+{badge("05_local_model_gpu.ipynb")}
+
+No API key and no bill: the answers come from **Qwen2.5-0.5B-Instruct running on the Colab GPU**. We
+compare 2 chunk sizes × reranker on/off on a sample of FiQA, watch the scores fill in live, steer from
+the panel, and read the audit log at the end.
+
+The model is loaded **once** and shared by every config. With [vLLM](https://github.com/vllm-project/vllm)
+installed it generates in large batches (fast); without it Tunely uses Hugging Face Transformers (works
+everywhere, slower).
+
+**Runtime:** Runtime → Change runtime type → **T4 GPU**. **Cost:** $0.
+"""),
+    code(f"""
+!pip install -q "tunely[rag,local,notebook] @ git+{REPO}"
+# Optional, for much faster generation (takes a few minutes to install):
+# !pip install -q vllm
+"""),
+    code("""
+!tunely doctor
+"""),
+    md("""
+## Data — a sample of FiQA
+`max_queries` is the sample you evaluate on: start small, then raise it once you like the setup.
+"""),
+    code("""
+from tunely.rag import load_beir
+fiqa = load_beir("fiqa", max_queries=100, max_docs=2000)
+fiqa
+"""),
+    md("""
+## Four configs: 2 chunk sizes × reranker on/off
+`"local/<Hugging Face model id>"` runs the model on this machine. Add `"backend": "vllm"` or
+`"transformers"` to choose; the default `"auto"` uses vLLM when it is installed and a GPU is present.
+"""),
+    code("""
+from tunely import GridSearch
+
+configs = GridSearch({
+    "chunker": [{"method": "recursive", "chunk_size": 256, "chunk_overlap": 32},
+                {"method": "recursive", "chunk_size": 128, "chunk_overlap": 16}],
+    "retriever": "dense",
+    "embedding": "sentence-transformers/all-MiniLM-L6-v2",
+    "top_k": 5,
+    "reranker": [None, {"model": "cross-encoder/ms-marco-MiniLM-L-6-v2", "candidates": 15}],
+    "generator": {"model": "local/Qwen/Qwen2.5-0.5B-Instruct", "max_tokens": 256, "temperature": 0.0,
+                  "dtype": "half", "gpu_memory_utilization": 0.5, "max_model_len": 2048},
+    "judge": None,
+})
+len(configs)
+"""),
+    md("""
+## Your own prompt and your own score (optional)
+`prompt_fn` builds the messages the model sees. `metric_fn` returns extra scores per question; they
+appear in the leaderboard and the agent can use them as goals.
+"""),
+    code("""
+def prompt_fn(question, passages, config):
+    context = "\\n\\n".join(f"[{i + 1}] {p}" for i, p in enumerate(passages))
+    return [
+        {"role": "system", "content": "Answer using only the numbered passages. Cite them like [1]."},
+        {"role": "user", "content": f"{context}\\n\\nQuestion: {question}"},
+    ]
+
+def metric_fn(query, passages, answer, config, retrieved_docs):
+    return {"cites_a_passage": float("[" in answer and "]" in answer),
+            "answer_words": float(len(answer.split()))}
+"""),
+    md("""
+## Run — with limits and the automation agent
+The agent compares the configs after each chunk of questions, using 99% ranges, and stops a config only
+when it is clearly behind. The run never passes the time limit.
+"""),
+    code("""
+from tunely import Experiment, Budget, AutoPilot, Goal
+
+exp = Experiment("fiqa-local-qwen")
+handle = exp.run_evals(
+    configs, fiqa, num_chunks=4, concurrency=2,
+    prompt_fn=prompt_fn, metric_fn=metric_fn,
+    budget=Budget(max_minutes=25),
+    automation=AutoPilot([Goal("ndcg@10"), Goal("answer_f1")], min_chunks=2),
+    background=True,
+)
+"""),
+    PANEL_MD,
+    PANEL,
+    md("The first chunk includes downloading and loading the model; later chunks are much faster."),
+    code("""
+results = handle.wait()
+results.leaderboard(top=4)
+"""),
+    md("## Which setting mattered?"),
+    code("""
+df = results.to_pandas()
+settings = [c for c in df.columns if c.startswith("cfg.") and df[c].astype(str).nunique(dropna=False) > 1]
+scores = ["ndcg@10", "context_recall", "answer_f1", "cites_a_passage", "latency_s"]
+df[["run_id", "status", *settings, *scores]]
+"""),
+    md("## What the agent did, and why"),
+    code("""
+for entry in results.audit_log():
+    print(f"{entry['actor']:>6} {entry['action']:<15} run={entry['run_id']}  {entry['reason']}")
+"""),
+    md("""
+**Next:** raise `max_queries`, add `"top_k": [3, 5, 8]`, or try a bigger model such as
+`local/Qwen/Qwen2.5-1.5B-Instruct` (fits a T4 in half precision).
+"""),
+]
+
 
 def main() -> None:
     for name, cells, gpu in (("01_rag_fiqa.ipynb", rag, False), ("02_sft.ipynb", sft, True),
-                             ("03_dpo.ipynb", dpo, True), ("04_grpo_gsm8k.ipynb", grpo, True)):
+                             ("03_dpo.ipynb", dpo, True), ("04_grpo_gsm8k.ipynb", grpo, True),
+                             ("05_local_model_gpu.ipynb", local, True)):
         (HERE / name).write_text(json.dumps(notebook(cells, gpu), indent=1), encoding="utf-8")
         print("wrote", name)
 
